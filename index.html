@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Roleta Sniper AI PRO</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  background: #0d0d0d;
+  color: white;
+  font-family: Arial;
+  text-align: center;
+}
+
+.container { padding: 15px; }
+
+.timeline {
+  display: flex;
+  overflow-x: auto;
+  margin-bottom: 15px;
+}
+
+.card {
+  width: 55px;
+  height: 55px;
+  margin: 5px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+}
+
+.red { background: #e53935; }
+.black { background: #212121; }
+.green { background: #43a047; }
+
+.analysis {
+  background: linear-gradient(45deg, purple, blue);
+  padding: 15px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
+
+.scorebar {
+  height: 10px;
+  background: gray;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.scorefill {
+  height: 100%;
+  background: lime;
+  width: 0%;
+}
+
+button {
+  padding: 10px;
+  border-radius: 10px;
+  border: none;
+  margin: 5px;
+  cursor: pointer;
+}
+
+input {
+  padding: 10px;
+  border-radius: 10px;
+  border: none;
+  width: 110px;
+  margin: 5px;
+}
+
+.alerta {
+  display:none;
+  background:red;
+  padding:10px;
+  border-radius:10px;
+  margin-top:10px;
+  font-weight:bold;
+}
+
+.highlight {
+  border: 3px solid yellow;
+}
+
+canvas {
+  margin-top: 15px;
+  background: #111;
+  border-radius: 10px;
+  padding: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>🎯 Roleta Sniper AI PRO</h2>
+
+<div class="timeline" id="timeline"></div>
+
+<div class="analysis" id="analysis">Aguardando dados...</div>
+
+<div class="scorebar"><div class="scorefill" id="scoreFill"></div></div>
+
+<div id="mesaTipo">Tipo de mesa: -</div>
+
+<input type="number" id="number" placeholder="0-36">
+<button onclick="addNumber()">Adicionar</button>
+<button onclick="simulate()">Simular</button>
+<button onclick="clearAll()">Limpar</button>
+
+<br>
+
+<input type="number" id="search" placeholder="Buscar número">
+<button onclick="searchNumber()">Buscar</button>
+
+<br>
+
+<label>Analisar últimos:</label>
+<input type="number" id="range" value="10" style="width:60px">
+
+<div style="margin-top:10px;">
+<h4>⚙️ Modos</h4>
+<label><input type="checkbox" id="rep" checked> Repetição</label>
+<label><input type="checkbox" id="hot" checked> Hot</label>
+<label><input type="checkbox" id="reg" checked> Região</label>
+</div>
+
+<div class="alerta" id="alerta">🚨 OPORTUNIDADE DETECTADA</div>
+
+<canvas id="chart"></canvas>
+
+</div>
+
+<script>
+
+let spins = [];
+let chart;
+
+const redNumbers = [
+1,3,5,7,9,12,14,16,18,
+19,21,23,25,27,30,32,34,36
+];
+
+function getColor(num) {
+  if (num == 0) return "green";
+  return redNumbers.includes(num) ? "red" : "black";
+}
+
+function addNumber() {
+  let num = parseInt(document.getElementById("number").value);
+  if (num >= 0 && num <= 36) {
+    spins.push(num);
+    render();
+  }
+}
+
+function simulate() {
+  let num = Math.floor(Math.random() * 37);
+  spins.push(num);
+  render();
+}
+
+function clearAll() {
+  spins = [];
+  render();
+}
+
+function tipoMesa(data) {
+  let rep = 0;
+  for (let i = 1; i < data.length; i++) {
+    if (data[i] === data[i-1]) rep++;
+  }
+  if (rep >= 2) return "🔥 Repetitiva";
+  if (rep === 0) return "⚡ Oscilante";
+  return "⚠️ Aleatória";
+}
+
+function analyze() {
+  let range = parseInt(document.getElementById("range").value) || 10;
+
+  if (spins.length < range) return {text:"Coletando...", score:0};
+
+  let data = spins.slice(-range);
+  let last5 = data.slice(-5);
+
+  let score = 0;
+
+  let rep = document.getElementById("rep").checked;
+  let hot = document.getElementById("hot").checked;
+  let reg = document.getElementById("reg").checked;
+
+  if (rep && new Set(last5).size === 5) score += 3;
+
+  let freq = {};
+  data.forEach(n => freq[n] = (freq[n] || 0) + 1);
+  if (hot && Object.values(freq).some(v => v >= 2)) score += 2;
+
+  let region = [0,0,0];
+  data.forEach(n=>{
+    if(n<=12) region[0]++;
+    else if(n<=24) region[1]++;
+    else region[2]++;
+  });
+
+  if (reg && region.some(c=>c>=Math.floor(range/2))) score += 2;
+
+  let texto = "⚠️ Aguardar";
+
+  if(score >= 4){
+    let last2 = spins.slice(-2);
+    texto = `🚀 Entrada: ${last2[0]} e ${last2[1]}`;
+    dispararAlerta();
+  }
+
+  return {text:texto, score:score, tipo:tipoMesa(data)};
+}
+
+function dispararAlerta(){
+  let alerta = document.getElementById("alerta");
+  alerta.style.display = "block";
+
+  setTimeout(()=> alerta.style.display="none", 3000);
+
+  if(navigator.vibrate) navigator.vibrate(200);
+}
+
+function searchNumber(){
+  let s = parseInt(document.getElementById("search").value);
+  document.querySelectorAll(".card").forEach(c=>{
+    c.classList.remove("highlight");
+    if(parseInt(c.innerText) === s){
+      c.classList.add("highlight");
+    }
+  });
+}
+
+function render() {
+  let timeline = document.getElementById("timeline");
+  timeline.innerHTML = "";
+
+  spins.forEach((num,i) => {
+    let div = document.createElement("div");
+    div.className = "card " + getColor(num);
+
+    if(i >= spins.length - 2){
+      div.style.border = "3px solid yellow";
+    }
+
+    div.innerText = num;
+    timeline.appendChild(div);
+  });
+
+  let r = analyze();
+
+  document.getElementById("analysis").innerText = r.text;
+  document.getElementById("mesaTipo").innerText = "Tipo: " + (r.tipo || "-");
+  document.getElementById("scoreFill").style.width = (r.score*20) + "%";
+
+  updateChart();
+}
+
+function updateChart(){
+  let freq = Array(37).fill(0);
+  spins.forEach(n => freq[n]++);
+
+  if(chart) chart.destroy();
+
+  chart = new Chart(document.getElementById("chart"), {
+    type:'bar',
+    data:{
+      labels:[...Array(37).keys()],
+      datasets:[{data:freq}]
+    }
+  });
+}
+
+</script>
+
+</body>
+</html>
